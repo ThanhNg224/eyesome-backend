@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "main": "vnpay-server.js",
   "scripts": {
-    "start": "node vnpay-server.js"
+    "start": "node vnpay-server.js",
+    "test": "node --test"
   },
   "type": "commonjs",
   "dependencies": {
