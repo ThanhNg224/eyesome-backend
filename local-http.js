@@ -14,11 +14,17 @@ function allowLocalOrigin(origin, callback) {
   return callback(null, allowed);
 }
 
-function bindLocal(service, port, callback) {
+function isRender(environment) {
+  return environment.RENDER === "true";
+}
+
+function bindService(service, environment, callback) {
+  const hosted = isRender(environment);
+  const port = environment.PORT === undefined ? (hosted ? "10000" : "3001") : environment.PORT;
   if (typeof port !== "string" || !/^\d+$/.test(port) || Number(port) > 65535) {
     throw new Error("PORT must be an integer between 0 and 65535");
   }
-  return service.listen(Number(port), LOOPBACK_HOST, callback);
+  return service.listen(Number(port), hosted ? "0.0.0.0" : LOOPBACK_HOST, callback);
 }
 
-module.exports = { LOOPBACK_HOST, allowLocalOrigin, bindLocal };
+module.exports = { LOOPBACK_HOST, allowLocalOrigin, bindService, isRender };

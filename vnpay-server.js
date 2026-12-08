@@ -2,31 +2,36 @@ const express = require("express");
 const crypto = require("crypto");
 const cors = require("cors");
 const { parseAmount } = require("./payment-amount");
-const { LOOPBACK_HOST, allowLocalOrigin, bindLocal } = require("./local-http");
+const { allowLocalOrigin, bindService, isRender } = require("./local-http");
 
 function createApp({
   merchantCode = process.env.VNPAY_MERCHANT_CODE,
   hashSecret = process.env.VNPAY_HASH_SECRET,
   gatewayUrl = process.env.VNPAY_GATEWAY_URL,
   returnUrl = process.env.VNPAY_RETURN_URL,
+  hosted = isRender(process.env),
 } = {}) {
-  const config = {
-    VNPAY_MERCHANT_CODE: merchantCode,
-    VNPAY_HASH_SECRET: hashSecret,
-    VNPAY_GATEWAY_URL: gatewayUrl,
-    VNPAY_RETURN_URL: returnUrl,
-  };
-  const missing = Object.keys(config).filter(name => !config[name]?.trim());
-  if (missing.length) throw new Error(`Missing configuration: ${missing.join(", ")}`);
+  // This demo has no request authentication. A public deployment must never sign
+  // payment URLs, even when a complete sandbox configuration is present.
+  const paymentReady = !hosted && [merchantCode, hashSecret, gatewayUrl, returnUrl]
+    .every(value => typeof value === "string" && value.trim() !== "");
   const app = express();
   app.use((req, res, next) => allowLocalOrigin(req.headers.origin, (_error, allowed) => {
     if (allowed) return next();
     return res.sendStatus(403);
   }));
   app.use(cors({ origin: allowLocalOrigin }));
-  app.use(express.json());
+  app.get("/health", (_req, res) => res.json({
+    status: paymentReady ? "ok" : "degraded",
+    payment: paymentReady ? "sandbox" : "disabled",
+  }));
 
-  app.post("/api/create-vnpay-url", (req, res) => {
+  function requireSandboxPayment(_req, res, next) {
+    if (!paymentReady) return res.status(503).json({ error: "Sandbox payment is unavailable." });
+    return next();
+  }
+
+  app.post("/api/create-vnpay-url", requireSandboxPayment, express.json(), (req, res) => {
     const amount = parseAmount(req.body?.amount);
     if (amount === null) {
       return res.status(400).json({ error: "amount must be a positive whole VND value" });
@@ -81,8 +86,9 @@ function createApp({
 
 if (require.main === module) {
   try {
-    const server = bindLocal(createApp(), process.env.PORT ?? "3001", () => {
-      console.log(`VNPay sandbox backend listening at http://${LOOPBACK_HOST}:${server.address().port}`);
+    const server = bindService(createApp(), process.env, () => {
+      const { address, port } = server.address();
+      console.log(`VNPay sandbox backend listening at http://${address}:${port}`);
     });
   } catch (error) {
     console.error(error.message);
