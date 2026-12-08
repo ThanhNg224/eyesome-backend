@@ -43,3 +43,7 @@ The service refuses to start when any setting is missing. Keep `.env` out of ver
 The [test suite](test/payment.test.js) exercises amount validation, missing configuration, and signed URL generation using a loopback server and synthetic credentials. It never calls VNPay.
 
 This is a sandbox demo, not a production payment service. It does not verify provider callbacks, reconcile payment state, or compute an authoritative order total on the server. Do not use it to accept real payments.
+
+## Render health-only deployment
+
+Set the service health check path to `/health`. Render supplies `PORT` and sets `RENDER=true`; the process listens on `0.0.0.0` there. No payment configuration is needed for the health endpoint. It returns HTTP 200 with `status: degraded` and `payment: disabled` on Render so deployment health is distinct from payment readiness. Checkout is deliberately disabled for hosted instances because this demo has no authenticated checkout client. For local sandbox use, keep the loopback bind and set the four approved sandbox values; missing values return HTTP 503 rather than stopping the process.
