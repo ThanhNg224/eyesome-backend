@@ -36,6 +36,9 @@ test("sandbox route validates input and signs the generated URL with synthetic s
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+  assert.equal((await fetch(localUrl, {
+    method: "POST", headers: { Origin: "https://example.invalid" },
+  })).status, 403);
   assert.equal((await request({ amount: -1 })).status, 400);
   const response = await request({ amount: 250000 });
   assert.equal(response.status, 200);

@@ -2,6 +2,7 @@ const express = require("express");
 const crypto = require("crypto");
 const cors = require("cors");
 const { parseAmount } = require("./payment-amount");
+const { LOOPBACK_HOST, allowLocalOrigin, bindLocal } = require("./local-http");
 
 function createApp({
   merchantCode = process.env.VNPAY_MERCHANT_CODE,
@@ -18,7 +19,11 @@ function createApp({
   const missing = Object.keys(config).filter(name => !config[name]?.trim());
   if (missing.length) throw new Error(`Missing configuration: ${missing.join(", ")}`);
   const app = express();
-  app.use(cors());
+  app.use((req, res, next) => allowLocalOrigin(req.headers.origin, (_error, allowed) => {
+    if (allowed) return next();
+    return res.sendStatus(403);
+  }));
+  app.use(cors({ origin: allowLocalOrigin }));
   app.use(express.json());
 
   app.post("/api/create-vnpay-url", (req, res) => {
@@ -75,10 +80,9 @@ function createApp({
 }
 
 if (require.main === module) {
-  const port = process.env.PORT || 3001;
   try {
-    createApp().listen(port, () => {
-      console.log(`VNPay sandbox backend listening on port ${port}`);
+    const server = bindLocal(createApp(), process.env.PORT ?? "3001", () => {
+      console.log(`VNPay sandbox backend listening at http://${LOOPBACK_HOST}:${server.address().port}`);
     });
   } catch (error) {
     console.error(error.message);
