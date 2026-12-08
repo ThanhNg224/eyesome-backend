@@ -1,20 +1,45 @@
-# Eyesome VNPay sandbox backend
+# Eyesome VNPay Sandbox Backend
 
-Use Node.js 22+ for local development and verification.
+A small Express service that prepares a **VNPay sandbox checkout URL** for the Eyesome storefront demo. It validates whole-VND amounts before constructing and signing payment parameters with HMAC-SHA512. Creating a URL does not submit or confirm a payment.
+
+## Local setup
+
+Use Node.js 22+ and npm.
 
 ```sh
 npm ci
 npm test
 cp .env.example .env
-# Fill in fresh sandbox values.
+```
+
+Fill in fresh sandbox settings using [`.env.example`](.env.example) as the template, then run:
+
+```sh
 node --env-file=.env vnpay-server.js
 ```
 
-`POST /api/create-vnpay-url` accepts a positive whole VND `amount` and returns a
-sandbox checkout URL. Integration tests use a loopback server and synthetic
-credentials; they never contact the payment gateway.
+The default port is `3001`. If the environment already supplies the settings, use `npm start` instead.
 
-Set `VNPAY_MERCHANT_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_GATEWAY_URL`, and
-`VNPAY_RETURN_URL` to use a fresh sandbox configuration. Rotate any previously
-shared credentials. The backend will not start without these settings. This demo is not
-suitable for production payments or for trusting a client-supplied price.
+| Environment variable | Purpose |
+| --- | --- |
+| `VNPAY_MERCHANT_CODE` | Sandbox terminal identifier |
+| `VNPAY_HASH_SECRET` | Server-side signing value |
+| `VNPAY_GATEWAY_URL` | Approved sandbox checkout destination |
+| `VNPAY_RETURN_URL` | Application return destination |
+
+The service refuses to start when any setting is missing. Keep `.env` out of version control, and rotate any settings previously shared in source or logs.
+
+## API at a glance
+
+| Request | Result |
+| --- | --- |
+| `POST /api/create-vnpay-url` with `{"amount":250000}` | A JSON object containing `paymentUrl` |
+| Same request with an invalid amount | HTTP 400 with a validation error |
+
+[`vnpay-server.js`](vnpay-server.js) contains the route and signing logic; [`payment-amount.js`](payment-amount.js) handles validation.
+
+## Verification and scope
+
+The [test suite](test/payment.test.js) exercises amount validation, missing configuration, and signed URL generation using a loopback server and synthetic credentials. It never calls VNPay.
+
+This is a sandbox demo, not a production payment service. It does not verify provider callbacks, reconcile payment state, or compute an authoritative order total on the server. Do not use it to accept real payments.
